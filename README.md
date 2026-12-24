@@ -110,7 +110,7 @@ batch-job-sample/src/
 │   ├── SampleJobConfig.java           # sampleJob: verifyInputStep → clearTargetDateStep → loadSampleRecordStep
 │   ├── VerifyInputTasklet.java        # 입력 파일이 없거나 비어 있으면 실패 (재시작 때도 다시 실행)
 │   ├── ClearTargetDateTasklet.java    # 대상일 데이터 삭제 (재시작 때도 다시 실행)
-│   ├── SampleFieldSetMapper.java      # CSV 한 줄 → SampleRecord
+│   ├── SampleFieldSetMapper.java      # CSV 한 줄(itemKey, amount) → SampleRecord (컬럼 수가 다르면 실패)
 │   ├── SampleProcessor.java           # 금액이 0 이하인 행 걸러내기
 │   ├── SampleRecord.java              # 아이템 타입
 │   └── SampleSql.java                 # SQL 상수

@@ -5,6 +5,9 @@ import org.springframework.batch.infrastructure.item.file.mapping.FieldSetMapper
 import org.springframework.batch.infrastructure.item.file.transform.FieldSet;
 
 public class SampleFieldSetMapper implements FieldSetMapper<SampleRecord> {
+  static final String ITEM_KEY = "itemKey";
+  static final String AMOUNT = "amount";
+
   private final LocalDate targetDate;
 
   public SampleFieldSetMapper(LocalDate targetDate) {
@@ -13,6 +16,6 @@ public class SampleFieldSetMapper implements FieldSetMapper<SampleRecord> {
 
   @Override
   public SampleRecord mapFieldSet(FieldSet fieldSet) {
-    return new SampleRecord(targetDate, fieldSet.readString(0), fieldSet.readLong(1));
+    return new SampleRecord(targetDate, fieldSet.readString(ITEM_KEY), fieldSet.readLong(AMOUNT));
   }
 }

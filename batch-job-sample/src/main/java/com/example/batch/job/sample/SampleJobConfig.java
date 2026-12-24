@@ -110,13 +110,19 @@ public class SampleJobConfig {
         .resource(new FileSystemResource(inputFile(targetDate)))
         .encoding(StandardCharsets.UTF_8.name())
         .saveState(false)
-        .lineTokenizer(new DelimitedLineTokenizer())
+        .lineTokenizer(buildSampleRecordTokenizer())
         .fieldSetMapper(new SampleFieldSetMapper(targetDate))
         .build();
   }
 
   private Path inputFile(LocalDate targetDate) {
     return basePath.resolve(targetDate + ".csv");
+  }
+
+  static DelimitedLineTokenizer buildSampleRecordTokenizer() {
+    var tokenizer = new DelimitedLineTokenizer();
+    tokenizer.setNames(SampleFieldSetMapper.ITEM_KEY, SampleFieldSetMapper.AMOUNT);
+    return tokenizer;
   }
 
   JdbcBatchItemWriter<SampleRecord> buildSampleRecordWriter() {
