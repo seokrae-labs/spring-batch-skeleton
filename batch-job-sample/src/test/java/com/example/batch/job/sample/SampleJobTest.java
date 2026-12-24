@@ -87,6 +87,18 @@ class SampleJobTest {
   }
 
   @Test
+  @DisplayName("컬럼이 남는 줄이 있으면 적재하지 않고 실패한다")
+  void rejectsExtraColumns() throws Exception {
+    LocalDate targetDate = LocalDate.of(2026, 1, 6);
+    writeInput(targetDate, "a,1,999,zzz");
+
+    JobExecution execution = testUtils.startJob(paramsOf(targetDate));
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(itemKeys(targetDate)).isEmpty();
+  }
+
+  @Test
   @DisplayName("입력 파일이 비어 있으면 실패하고 기존 데이터를 지우지 않는다")
   void emptyInputKeepsExistingRows() throws Exception {
     LocalDate targetDate = LocalDate.of(2026, 1, 3);

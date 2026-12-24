@@ -6,13 +6,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.batch.infrastructure.item.file.transform.DelimitedLineTokenizer;
 import org.springframework.batch.infrastructure.item.file.transform.FieldSet;
+import org.springframework.batch.infrastructure.item.file.transform.IncorrectTokenCountException;
 
 class SampleFieldSetMapperTest {
   private static final LocalDate TARGET_DATE = LocalDate.of(2026, 11, 25);
 
-  private final DelimitedLineTokenizer tokenizer = new DelimitedLineTokenizer();
+  private final DelimitedLineTokenizer tokenizer = SampleJobConfig.buildSampleRecordTokenizer();
   private final SampleFieldSetMapper mapper = new SampleFieldSetMapper(TARGET_DATE);
 
   @Test
@@ -32,5 +35,13 @@ class SampleFieldSetMapperTest {
 
     assertThatThrownBy(() -> mapper.mapFieldSet(fieldSet))
         .isInstanceOf(NumberFormatException.class);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"item-1", "item-1,1200,extra"})
+  @DisplayName("컬럼 수가 다른 줄은 거부한다")
+  void rejectsWrongColumnCount(String line) {
+    assertThatThrownBy(() -> tokenizer.tokenize(line))
+        .isInstanceOf(IncorrectTokenCountException.class);
   }
 }
