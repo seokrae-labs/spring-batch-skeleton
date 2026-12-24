@@ -80,6 +80,7 @@ batch-core/src/main/
 │   ├── BatchConfig.java           # @EnableBatchProcessing, 잡 메타 DB 데이터 소스와 트랜잭션 관리자, JobRegistry
 │   ├── JobService.java            # 잡 이름과 파라미터로 잡을 실행 (batch-launcher-cli가 사용)
 │   ├── JobRunResult.java          # 실행 ID와 종료 코드
+│   ├── MdcJobListener.java        # 로그에 잡 이름과 잡 실행 ID를 붙임 (BatchConfig가 모든 잡에 등록)
 │   └── UnknownJobException.java   # 등록되지 않은 잡 이름
 └── resources/
     ├── core.properties            # 잡 메타 DB 접속 정보, 스키마 초기화 여부
@@ -300,6 +301,8 @@ find */src -type d -empty -delete
 
 `logback.xml`은 두 실행 경로가 함께 쓰도록 `batch-core`에 하나만 둡니다. 실행 모듈마다 로그 설정을 따로 두려면 이 파일을 옮기세요. 클래스패스에 `logback.xml`이 둘 이상 있으면 Logback이 경고를 내고 그중 하나를 고릅니다.
 
+잡이 실행되는 동안의 로그에는 `[잡 이름 잡 실행 ID]`가 붙습니다. `stop`, `restart` 같은 오퍼레이션에 넘길 ID를 로그에서 찾을 수 있습니다. `BatchConfig`가 모든 잡에 `MdcJobListener`를 등록하므로, 잡마다 따로 등록하지 않습니다. MDC는 스레드 단위라서, 다른 스레드에서 실행되는 구간의 로그에는 값이 붙지 않습니다.
+
 시스템 속성과 환경 변수가 속성 파일보다 우선합니다. `batch-launcher-cli`에서는 `--이름=값` 형식의 명령행 인자도 씁니다.
 
 ```bash
@@ -424,7 +427,7 @@ StepTransactionRules.assertStepsUseTransactionManager(context, "mainTransactionM
 ## 포함하지 않은 것
 
 - HTTP로 잡을 실행하는 모듈
-- 스킵, 재시도, 리스너 예시
+- 스킵, 재시도 예시
 - 스케줄링과 모니터링 구성
 
 ## 참고 자료
