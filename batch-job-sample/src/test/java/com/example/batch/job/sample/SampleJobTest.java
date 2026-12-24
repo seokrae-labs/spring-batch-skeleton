@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import com.example.batch.core.BeanNameRules;
 import com.example.batch.core.StepTransactionRules;
 import java.util.List;
 import java.util.Set;
@@ -58,6 +59,12 @@ class SampleJobTest {
   @DisplayName("이 그룹의 모든 스텝은 업무 DB 트랜잭션 안에서 실행된다")
   void everyStepRunsInBusinessTransaction(@Autowired ApplicationContext context) {
     StepTransactionRules.assertStepsUseTransactionManager(context, "mainTransactionManager", Set.of());
+  }
+
+  @Test
+  @DisplayName("이 그룹의 빈 이름은 서로 겹치지 않는다")
+  void beanNamesAreUnique() {
+    BeanNameRules.assertNoDuplicateBeanNames(SampleJobGroupBootstrap.class);
   }
 
   @Test
