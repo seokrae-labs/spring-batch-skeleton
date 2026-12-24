@@ -9,8 +9,6 @@ import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 public class ClearTargetDateTasklet implements Tasklet {
-  public static final String DELETED_COUNT = "deletedCount";
-
   private final NamedParameterJdbcTemplate jdbc;
   private final LocalDate targetDate;
 
@@ -22,7 +20,7 @@ public class ClearTargetDateTasklet implements Tasklet {
   @Override
   public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext) {
     int deleted = jdbc.update(SampleSql.DELETE_BY_TARGET_DATE, Map.of("targetDate", targetDate));
-    chunkContext.getStepContext().getStepExecution().getExecutionContext().putInt(DELETED_COUNT, deleted);
+    contribution.incrementWriteCount(deleted);
     return RepeatStatus.FINISHED;
   }
 }
