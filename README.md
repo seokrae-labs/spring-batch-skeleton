@@ -118,7 +118,7 @@ batch-job-sample/src/
 ├── main/resources/
 │   └── job-sample.properties          # 입력 파일 위치, 청크 크기
 └── test/java/com/example/batch/job/sample/
-    ├── SampleJobTest.java             # 잡 실행, 재시작, 입력 검증, 파라미터 검증, 스텝 트랜잭션 검사
+    ├── SampleJobTest.java             # 잡 실행, 재시작, 강제 종료 복구, 입력 검증, 파라미터 검증, 스텝 트랜잭션 검사
     ├── SampleFieldSetMapperTest.java
     └── SampleProcessorTest.java
 ```
@@ -236,6 +236,36 @@ java -jar batch-launcher-cli/build/libs/batch-launcher-cli-0.1.0.jar --job.name=
 | 0 | 잡이 `COMPLETED` | 잡이 `COMPLETED` |
 | 1 | 그 밖의 종료 상태, 등록되지 않은 잡 이름 | 그 밖의 종료 상태, 필수 파라미터 누락이나 잘못된 인자 같은 예외 |
 | 2 | 잡 구성 클래스를 찾지 못함 | 잡 이름이 없거나 등록되지 않은 이름 |
+
+### 강제 종료된 잡 실행 복구
+
+`kill -9`나 서버 장애로 프로세스가 죽으면, 잡 메타 DB의 잡 실행이 `STARTED`로 남습니다. 이 상태에서는 같은 파라미터로 `start`하거나 `restart`해도 실패합니다. 아래 순서로 복구합니다. 잡 메타 DB가 영속 DB일 때만 쓸 수 있습니다.
+
+> [!WARNING]
+> `recover`를 실행하기 전에 그 잡의 프로세스가 끝났는지 확인하세요. `recover`는 프로세스가 살아 있는지 검사하지 않습니다. 살아 있는 잡을 `recover`하고 재시작하면, 같은 잡이 동시에 두 번 실행됩니다.
+
+1. 잡 실행 ID를 찾습니다. 로그의 `[잡 이름 잡 실행 ID]`에 있습니다. 로그가 없으면 잡 메타 DB에서 조회합니다.
+
+   ```sql
+   SELECT i.JOB_NAME, e.JOB_EXECUTION_ID, e.START_TIME
+   FROM BATCH_JOB_EXECUTION e JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
+   WHERE e.STATUS = 'STARTED';
+   ```
+
+2. 그 잡의 프로세스가 끝났는지 확인합니다.
+3. `recover`로 상태를 `FAILED`로 바꿉니다.
+
+   ```bash
+   java -cp "batch-job-sample/build/runtime/*" \
+     org.springframework.batch.core.launch.support.CommandLineJobOperator \
+     com.example.batch.job.sample.SampleJobGroupBootstrap \
+     recover <jobExecutionId>
+   ```
+
+   **`recover`는 성공해도 종료 코드가 1입니다.** 성공했는지는 `BATCH_JOB_EXECUTION.STATUS`가 `FAILED`인지로 확인합니다.
+4. 같은 명령에서 `recover`를 `restart`로 바꿔 실행합니다. 같은 파라미터로 `start`해도 됩니다. 재시작은 종료 코드 0으로 성공을 확인합니다.
+
+`SampleJobTest`가 이 동작을 검증합니다. Spring Batch를 올린 뒤 이 테스트가 실패하면 절차도 다시 확인하세요.
 
 ## 템플릿으로 시작한 뒤 할 일
 
