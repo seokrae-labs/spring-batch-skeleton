@@ -87,6 +87,23 @@ class SampleJobTest {
   }
 
   @Test
+  @DisplayName("다시 적재할 때 지운 행 수를 삭제 스텝의 WRITE_COUNT에 남긴다")
+  void recordsDeletedRowsAsWriteCount() throws Exception {
+    LocalDate targetDate = LocalDate.of(2026, 1, 7);
+    writeInput(targetDate, "a,1", "b,2", "c,3");
+    testUtils.startJob(paramsOf(targetDate));
+
+    writeInput(targetDate, "a,1");
+    JobExecution execution = testUtils.startJob(paramsOf(targetDate));
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(execution.getStepExecutions())
+        .filteredOn(step -> step.getStepName().equals("clearTargetDateStep"))
+        .extracting(StepExecution::getWriteCount)
+        .containsExactly(3L);
+  }
+
+  @Test
   @DisplayName("컬럼이 남는 줄이 있으면 적재하지 않고 실패한다")
   void rejectsExtraColumns() throws Exception {
     LocalDate targetDate = LocalDate.of(2026, 1, 6);
