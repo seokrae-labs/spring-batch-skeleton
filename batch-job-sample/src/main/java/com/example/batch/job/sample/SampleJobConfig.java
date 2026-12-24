@@ -54,9 +54,25 @@ public class SampleJobConfig {
   public Job sampleJob() {
     return new JobBuilder(JOB_NAME, jobRepository)
         .validator(new DefaultJobParametersValidator(new String[] {TARGET_DATE}, new String[0]))
-        .start(clearTargetDateStep())
+        .start(verifyInputStep())
+        .next(clearTargetDateStep())
         .next(loadSampleRecordStep())
         .build();
+  }
+
+  @Bean
+  public Step verifyInputStep() {
+    return new StepBuilder("verifyInputStep", jobRepository)
+        .allowStartIfComplete(true)
+        .tasklet(verifyInputTasklet(null), mainTransactionManager)
+        .build();
+  }
+
+  @Bean
+  @StepScope
+  public VerifyInputTasklet verifyInputTasklet(
+      @Value("#{jobParameters['targetDate']}") LocalDate targetDate) {
+    return new VerifyInputTasklet(inputFile(targetDate));
   }
 
   @Bean
@@ -91,12 +107,16 @@ public class SampleJobConfig {
       @Value("#{jobParameters['targetDate']}") LocalDate targetDate) {
     return new FlatFileItemReaderBuilder<SampleRecord>()
         .name("sampleRecordReader")
-        .resource(new FileSystemResource(basePath.resolve(targetDate + ".csv")))
+        .resource(new FileSystemResource(inputFile(targetDate)))
         .encoding(StandardCharsets.UTF_8.name())
         .saveState(false)
         .lineTokenizer(new DelimitedLineTokenizer())
         .fieldSetMapper(new SampleFieldSetMapper(targetDate))
         .build();
+  }
+
+  private Path inputFile(LocalDate targetDate) {
+    return basePath.resolve(targetDate + ".csv");
   }
 
   JdbcBatchItemWriter<SampleRecord> buildSampleRecordWriter() {

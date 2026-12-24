@@ -19,6 +19,7 @@ import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
 import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.step.StepExecution;
 import org.springframework.batch.test.JobOperatorTestUtils;
 import org.springframework.batch.test.context.SpringBatchTest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,6 +84,53 @@ class SampleJobTest {
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(itemKeys(targetDate)).containsExactly("a", "b", "c", "d", "e");
+  }
+
+  @Test
+  @DisplayName("입력 파일이 비어 있으면 실패하고 기존 데이터를 지우지 않는다")
+  void emptyInputKeepsExistingRows() throws Exception {
+    LocalDate targetDate = LocalDate.of(2026, 1, 3);
+    writeInput(targetDate, "a,1", "b,2");
+    testUtils.startJob(paramsOf(targetDate));
+
+    writeInput(targetDate, "", "  ");
+    JobExecution execution = testUtils.startJob(paramsOf(targetDate));
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(itemKeys(targetDate)).containsExactly("a", "b");
+  }
+
+  @Test
+  @DisplayName("입력 파일이 없으면 실패하고 기존 데이터를 지우지 않는다")
+  void missingInputKeepsExistingRows() throws Exception {
+    LocalDate targetDate = LocalDate.of(2026, 1, 4);
+    writeInput(targetDate, "a,1", "b,2");
+    testUtils.startJob(paramsOf(targetDate));
+
+    Files.delete(BASE_PATH.resolve(targetDate + ".csv"));
+    JobExecution execution = testUtils.startJob(paramsOf(targetDate));
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(itemKeys(targetDate)).containsExactly("a", "b");
+  }
+
+  @Test
+  @DisplayName("재시작할 때 입력 파일이 비어 있으면 삭제 스텝을 실행하지 않는다")
+  void restartVerifiesInputAgain() throws Exception {
+    LocalDate targetDate = LocalDate.of(2026, 1, 5);
+    writeInput(targetDate, "a,1", "b,2", "c,not-a-number");
+    JobParameters params = paramsOf(targetDate);
+    JobExecution first = testUtils.startJob(params);
+    assertThat(first.getStatus()).isEqualTo(BatchStatus.FAILED);
+
+    writeInput(targetDate);
+    JobExecution restarted = testUtils.startJob(params);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(restarted.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
+    assertThat(restarted.getStepExecutions()).extracting(StepExecution::getStepName)
+        .containsExactly("verifyInputStep");
+    assertThat(itemKeys(targetDate)).containsExactly("a", "b");
   }
 
   @Test

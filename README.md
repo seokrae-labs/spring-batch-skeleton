@@ -107,7 +107,8 @@ batch-job-sample/src/
 ├── main/java/com/example/batch/job/sample/
 │   ├── SampleJobGroup.java            # 이 그룹의 잡 설정과 업무 DB 설정을 @Import
 │   ├── SampleJobGroupBootstrap.java   # 배치 인프라 + 그룹 = 실행 컨텍스트 (CLI 실행, 잡 테스트의 진입점)
-│   ├── SampleJobConfig.java           # sampleJob: clearTargetDateStep → loadSampleRecordStep
+│   ├── SampleJobConfig.java           # sampleJob: verifyInputStep → clearTargetDateStep → loadSampleRecordStep
+│   ├── VerifyInputTasklet.java        # 입력 파일이 없거나 비어 있으면 실패 (재시작 때도 다시 실행)
 │   ├── ClearTargetDateTasklet.java    # 대상일 데이터 삭제 (재시작 때도 다시 실행)
 │   ├── SampleFieldSetMapper.java      # CSV 한 줄 → SampleRecord
 │   ├── SampleProcessor.java           # 금액이 0 이하인 행 걸러내기
@@ -116,7 +117,7 @@ batch-job-sample/src/
 ├── main/resources/
 │   └── job-sample.properties          # 입력 파일 위치, 청크 크기
 └── test/java/com/example/batch/job/sample/
-    ├── SampleJobTest.java             # 잡 실행, 재시작, 파라미터 검증, 스텝 트랜잭션 검사
+    ├── SampleJobTest.java             # 잡 실행, 재시작, 입력 검증, 파라미터 검증, 스텝 트랜잭션 검사
     ├── SampleFieldSetMapperTest.java
     └── SampleProcessorTest.java
 ```
@@ -364,7 +365,9 @@ ChunkOrientedStep.doExecute()
 그래서 업무 DB에 쓰는 스텝은 처음부터 다시 처리하는 방식으로 만듭니다.
 
 - 리더는 `saveState(false)`로 두어 재시작 위치를 저장하지 않습니다.
-- 첫 스텝(`clearTargetDateStep`)이 대상일 데이터를 지우고, `allowStartIfComplete(true)`로 재시작할 때도 다시 실행됩니다.
+- 첫 스텝(`verifyInputStep`)이 입력 파일을 검사합니다. 파일이 없거나 비어 있으면, 데이터를 지우기 전에 잡이 실패합니다. 빈 파일이 정상인 잡이면 이 검사를 고치세요.
+- 다음 스텝(`clearTargetDateStep`)이 대상일 데이터를 지웁니다.
+- 두 스텝은 `allowStartIfComplete(true)`로 재시작할 때도 다시 실행됩니다.
 - 그래서 재시작은 대상일 전체를 다시 적재하고, 누락과 중복이 생기지 않습니다. `SampleJobTest`의 재시작 테스트가 이 동작을 검증합니다.
 
 잡 메타 DB와 업무 DB가 같은 DB이고 같은 트랜잭션 관리자를 쓰면 ①, ②, ③이 하나의 트랜잭션으로 묶입니다. 그 경우에는 리더 상태를 저장해 중간부터 재시작하는 방식도 쓸 수 있습니다.
