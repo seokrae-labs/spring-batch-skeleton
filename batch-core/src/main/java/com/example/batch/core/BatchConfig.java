@@ -6,7 +6,9 @@ import org.springframework.batch.core.configuration.JobRegistry;
 import org.springframework.batch.core.configuration.annotation.EnableBatchProcessing;
 import org.springframework.batch.core.configuration.annotation.EnableJdbcJobRepository;
 import org.springframework.batch.core.configuration.support.MapJobRegistry;
+import org.springframework.batch.core.job.AbstractJob;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -47,6 +49,19 @@ public class BatchConfig {
   @Bean
   public JobRegistry jobRegistry() {
     return new MapJobRegistry();
+  }
+
+  @Bean
+  public static BeanPostProcessor mdcJobListenerRegistrar() {
+    return new BeanPostProcessor() {
+      @Override
+      public Object postProcessAfterInitialization(Object bean, String beanName) {
+        if (bean instanceof AbstractJob job) {
+          job.registerJobExecutionListener(new MdcJobListener());
+        }
+        return bean;
+      }
+    };
   }
 
   @Bean
