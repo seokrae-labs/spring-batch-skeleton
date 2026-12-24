@@ -25,7 +25,7 @@ Module names follow `batch-<role>-<name>`. The roles sort alphabetically in depe
 3. If the job writes to a business database, follow "Restart safety" below.
 4. Add a test that runs the job through the group's `*JobGroupBootstrap` and checks the rows it wrote.
 
-A new job group is a copy of `batch-job-sample` named `batch-job-<name>`. Keep the `StepTransactionRules.assertStepsUseTransactionManager(...)` test in it.
+A new job group is a copy of `batch-job-sample` named `batch-job-<name>`. Keep the `StepTransactionRules.assertStepsUseTransactionManager(...)` and `BeanNameRules.assertNoDuplicateBeanNames(...)` tests in it.
 
 A new business database gets its own `batch-db-*` module, imported by the `*JobGroup` of every group that uses it.
 
@@ -44,10 +44,20 @@ Steps that write to a business database are therefore rerun from the start on re
 - the reader uses `saveState(false)`;
 - the job first removes what it is about to write, in a step with `allowStartIfComplete(true)` (see `clearTargetDateStep`), or the writer is an upsert.
 
+A job that removes rows before it writes verifies its input first, in a step that also runs on restart (see `verifyInputStep`). Otherwise a missing or empty file deletes good data.
+
 `SampleJobTest` proves this behaviour. Keep an equivalent restart test for every such job.
+
+## Failures and reruns
+
+- If a run fails with `JobInstanceAlreadyCompleteException`, do not add or change job parameters and do not delete job metadata to get past it. Report it; a person decides whether the job may run again.
+- Do not set `validateTransactionState` to `false`. If it reports an existing transaction, remove that transaction.
+- Do not choose skippable exceptions or a skip limit yourself. Ask which exceptions may be skipped and how many.
 
 ## Tests
 
+- Do not put `@Transactional` on job tests. Spring Batch manages its own transactions.
+- Test file readers with malformed lines too, not only valid ones.
 - `scripts/check-java.sh` rejects `@Autowired`, `@Inject` and `@Resource` in main code (use constructor injection) and test methods without `@DisplayName`.
 - In `@SpringBatchTest` classes, do not write helper methods that return `JobExecution` or `StepExecution`. The test listeners mistake them for execution factories and call them with no arguments.
 
