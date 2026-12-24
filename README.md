@@ -87,6 +87,7 @@ batch-core/src/main/
     └── logback.xml                # 두 실행 경로가 함께 쓰는 로그 설정
 
 batch-core/src/testFixtures/java/com/example/batch/core/
+├── BeanNameRules.java             # 잡 그룹 테스트가 쓰는 검사: 빈 이름이 겹치지 않는가
 └── StepTransactionRules.java      # 잡 그룹 테스트가 쓰는 검사: 모든 스텝이 업무 DB 트랜잭션으로 실행되는가
 ```
 
@@ -357,7 +358,7 @@ DB_MAIN_JDBC_URL=jdbc:postgresql://main-host/app java -jar ...
 3. 업무 DB에 쓰는 스텝이면 아래 "재시작 전략"을 따릅니다.
 4. 결과 데이터까지 단언하는 잡 테스트를 추가합니다. 재시작을 다루면 실패 후 재시작 테스트도 추가합니다.
 
-새 잡 그룹이 필요하면 `batch-job-sample`을 `batch-job-<이름>`으로 복사해 `settings.gradle`에 추가합니다. 그런 다음 `batch-launcher-cli`의 의존성과 `CliLauncherApplication`의 `@Import`에 그 그룹을 더합니다. 복사한 잡 테스트에는 스텝 트랜잭션 검사가 이미 들어 있으니 지우지 마세요. 이름이나 의존을 규칙과 다르게 적으면 빌드가 알려 줍니다.
+새 잡 그룹이 필요하면 `batch-job-sample`을 `batch-job-<이름>`으로 복사해 `settings.gradle`에 추가합니다. 그런 다음 `batch-launcher-cli`의 의존성과 `CliLauncherApplication`의 `@Import`에 그 그룹을 더합니다. 복사한 잡 테스트에는 스텝 트랜잭션 검사와 빈 이름 검사가 이미 들어 있으니 지우지 마세요. 이름이나 의존을 규칙과 다르게 적으면 빌드가 알려 줍니다.
 
 ## 설계 결정
 
@@ -425,15 +426,19 @@ AI 코딩 에이전트와 함께 개발하는 것을 전제로, 문서로만 두
 | Spring Boot는 `batch-launcher-*`에만 | `BatchModuleRules` | 모든 `./gradlew` 명령 |
 | 제거 예정 API를 쓰지 않음 | `batch.common` (`-Xlint:removal -Werror`) | 컴파일 |
 | 모든 스텝이 업무 DB 트랜잭션 관리자로 실행됨 | `StepTransactionRules` (잡 그룹 테스트) | 테스트 |
+| 잡 그룹 안에서 빈 이름이 겹치지 않음 | `BeanNameRules` (잡 그룹 테스트) | 테스트 |
 | Gradle 경고가 없음 (다음 메이저 버전에서 깨질 설정) | CI `--warning-mode=fail` | CI |
 
 `scripts/test-build-rules.sh`가 위 규칙을 하나씩 일부러 어긴 사본을 만들어, 빌드가 실제로 실패하는지 CI에서 확인합니다. 속성이 다른 잡 테스트 클래스 둘을 함께 실행해도 통과하는지도 같은 스크립트가 확인합니다. H2 메모리 DB는 JVM이 끝날 때까지 남으므로, 테스트 클래스마다 새 JVM을 써서 DB를 나눕니다.
 
-잡 그룹을 새로 만들면 그 그룹의 잡 테스트에 스텝 트랜잭션 검사를 한 줄 넣습니다. 업무 DB에 쓰지 않는 스텝은 이름을 넘겨 제외합니다.
+잡 그룹을 새로 만들면 그 그룹의 잡 테스트에 스텝 트랜잭션 검사와 빈 이름 검사를 한 줄씩 넣습니다. 업무 DB에 쓰지 않는 스텝은 이름을 넘겨 제외합니다.
 
 ```java
 StepTransactionRules.assertStepsUseTransactionManager(context, "mainTransactionManager", Set.of());
+BeanNameRules.assertNoDuplicateBeanNames(SampleJobGroupBootstrap.class);
 ```
+
+`CommandLineJobOperator`가 만드는 컨텍스트는 이름이 같은 빈이 둘이면 예외 없이 뒤의 빈으로 덮어씁니다. 그러면 잡이 다른 잡의 리더나 스텝을 쓸 수 있어서, 테스트에서 미리 막습니다. `batch-launcher-cli`는 Spring Boot가 시작할 때 이 중복을 오류로 처리합니다.
 
 **검사 자체가 바뀌는 경우**: 규칙을 정하는 파일(`buildSrc/`, `scripts/`, `.github/workflows/`, `.claude/`, `AGENTS.md`, `settings.gradle`, `.gitattributes`)을 바꾸는 PR에는 CI의 `guarded-paths` job이 경고를 남기고, 바뀐 파일 목록을 요약에 적습니다. 막히면 검사를 고쳐서 통과시키는 일을 사람이 알아차리게 하려는 장치입니다. 병합을 막지는 않으니, 경고가 보이면 그 파일들은 직접 읽고 판단하세요.
 
