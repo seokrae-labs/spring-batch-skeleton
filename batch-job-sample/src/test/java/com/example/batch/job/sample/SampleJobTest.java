@@ -15,11 +15,17 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
 import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
 import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.launch.JobExecutionAlreadyRunningException;
+import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.StepExecution;
+import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.batch.test.JobOperatorTestUtils;
 import org.springframework.batch.test.context.SpringBatchTest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,6 +90,36 @@ class SampleJobTest {
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(itemKeys(targetDate)).containsExactly("a", "b", "c", "d", "e");
+  }
+
+  @Test
+  @DisplayName("강제 종료로 STARTED에 남은 실행은 recover한 뒤에 재시작하면 누락과 중복 없이 다시 적재한다")
+  void recoversKilledExecution(@Autowired JobOperator jobOperator, @Autowired JobRepository jobRepository)
+      throws Exception {
+    LocalDate targetDate = LocalDate.of(2026, 1, 8);
+    writeInput(targetDate, "a,1", "b,2", "c,3");
+    JobParameters params = paramsOf(targetDate);
+    JobInstance instance = jobRepository.createJobInstance(SampleJobConfig.JOB_NAME, params);
+    JobExecution killed = jobRepository.createJobExecution(instance, params, new ExecutionContext());
+    killed.setStatus(BatchStatus.STARTED);
+    jobRepository.update(killed);
+    StepExecution killedStep = jobRepository.createStepExecution("loadSampleRecordStep", killed);
+    killedStep.setStatus(BatchStatus.STARTED);
+    jobRepository.update(killedStep);
+    new JdbcTemplate(mainDataSource).update(
+        "INSERT INTO sample_record (target_date, item_key, amount) VALUES (?, 'a', 1)", targetDate);
+
+    assertThatThrownBy(() -> jobOperator.start(sampleJob, params))
+        .isInstanceOf(JobExecutionAlreadyRunningException.class);
+
+    JobExecution recovered = jobOperator.recover(jobRepository.getJobExecution(killed.getId()));
+    assertThat(recovered.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(recovered.getExitStatus().getExitCode()).isEqualTo(ExitStatus.UNKNOWN.getExitCode());
+
+    JobExecution restarted = jobOperator.restart(jobRepository.getJobExecution(killed.getId()));
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restarted.getJobInstance().getId()).isEqualTo(instance.getId());
+    assertThat(itemKeys(targetDate)).containsExactly("a", "b", "c");
   }
 
   @Test
