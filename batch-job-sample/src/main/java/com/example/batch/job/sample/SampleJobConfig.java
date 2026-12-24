@@ -54,38 +54,38 @@ public class SampleJobConfig {
   public Job sampleJob() {
     return new JobBuilder(JOB_NAME, jobRepository)
         .validator(new DefaultJobParametersValidator(new String[] {TARGET_DATE}, new String[0]))
-        .start(verifyInputStep())
-        .next(clearTargetDateStep())
+        .start(verifySampleInputStep())
+        .next(clearSampleTargetDateStep())
         .next(loadSampleRecordStep())
         .build();
   }
 
   @Bean
-  public Step verifyInputStep() {
+  public Step verifySampleInputStep() {
     return new StepBuilder("verifyInputStep", jobRepository)
         .allowStartIfComplete(true)
-        .tasklet(verifyInputTasklet(null), mainTransactionManager)
+        .tasklet(verifySampleInputTasklet(null), mainTransactionManager)
         .build();
   }
 
   @Bean
   @StepScope
-  public VerifyInputTasklet verifyInputTasklet(
+  public VerifyInputTasklet verifySampleInputTasklet(
       @Value("#{jobParameters['targetDate']}") LocalDate targetDate) {
     return new VerifyInputTasklet(inputFile(targetDate));
   }
 
   @Bean
-  public Step clearTargetDateStep() {
+  public Step clearSampleTargetDateStep() {
     return new StepBuilder("clearTargetDateStep", jobRepository)
         .allowStartIfComplete(true)
-        .tasklet(clearTargetDateTasklet(null), mainTransactionManager)
+        .tasklet(clearSampleTargetDateTasklet(null), mainTransactionManager)
         .build();
   }
 
   @Bean
   @StepScope
-  public ClearTargetDateTasklet clearTargetDateTasklet(
+  public ClearTargetDateTasklet clearSampleTargetDateTasklet(
       @Value("#{jobParameters['targetDate']}") LocalDate targetDate) {
     return new ClearTargetDateTasklet(new NamedParameterJdbcTemplate(mainDataSource), targetDate);
   }

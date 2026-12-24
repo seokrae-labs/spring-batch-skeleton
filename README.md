@@ -132,6 +132,7 @@ batch-launcher-cli/src/
 │   ├── CliLauncherApplication.java    # @SpringBootApplication, 잡 그룹 @Import
 │   └── JobLaunchingRunner.java        # --job.name으로 잡을 실행하고 결과를 종료 코드로 반환
 └── test/java/com/example/batch/launcher/cli/
+    ├── CliLauncherApplicationTest.java   # 연결한 모든 잡 그룹과 함께 런처가 시작하는가
     └── JobLaunchingRunnerTest.java
 ```
 
@@ -353,7 +354,7 @@ DB_MAIN_JDBC_URL=jdbc:postgresql://main-host/app java -jar ...
 
 ## 새 잡 추가하기
 
-1. 잡의 성격에 맞는 잡 그룹 모듈에 `XxxJobConfig`를 만듭니다. 잡 이름은 상수로 선언합니다.
+1. 잡의 성격에 맞는 잡 그룹 모듈에 `XxxJobConfig`를 만듭니다. 잡 이름은 상수로 선언합니다. 빈 이름에는 잡 이름을 넣습니다(예: `clearSampleTargetDateStep`). 런처에 연결한 모든 잡 그룹이 컨텍스트 하나를 함께 쓰기 때문입니다.
 2. 그 그룹의 `*JobGroup` 클래스의 `@Import` 목록에 추가합니다.
 3. 업무 DB에 쓰는 스텝이면 아래 "재시작 전략"을 따릅니다.
 4. 결과 데이터까지 단언하는 잡 테스트를 추가합니다. 재시작을 다루면 실패 후 재시작 테스트도 추가합니다.
@@ -427,6 +428,7 @@ AI 코딩 에이전트와 함께 개발하는 것을 전제로, 문서로만 두
 | 제거 예정 API를 쓰지 않음 | `batch.common` (`-Xlint:removal -Werror`) | 컴파일 |
 | 모든 스텝이 업무 DB 트랜잭션 관리자로 실행됨 | `StepTransactionRules` (잡 그룹 테스트) | 테스트 |
 | 잡 그룹 안에서 빈 이름이 겹치지 않음 | `BeanNameRules` (잡 그룹 테스트) | 테스트 |
+| 런처에 연결한 잡 그룹 사이에서 빈 이름이 겹치지 않음 | `CliLauncherApplicationTest` (런처 테스트) | 테스트 |
 | Gradle 경고가 없음 (다음 메이저 버전에서 깨질 설정) | CI `--warning-mode=fail` | CI |
 
 `scripts/test-build-rules.sh`가 위 규칙을 하나씩 일부러 어긴 사본을 만들어, 빌드가 실제로 실패하는지 CI에서 확인합니다. 속성이 다른 잡 테스트 클래스 둘을 함께 실행해도 통과하는지도 같은 스크립트가 확인합니다. H2 메모리 DB는 JVM이 끝날 때까지 남으므로, 테스트 클래스마다 새 JVM을 써서 DB를 나눕니다.
@@ -438,7 +440,7 @@ StepTransactionRules.assertStepsUseTransactionManager(context, "mainTransactionM
 BeanNameRules.assertNoDuplicateBeanNames(SampleJobGroupBootstrap.class);
 ```
 
-`CommandLineJobOperator`가 만드는 컨텍스트는 이름이 같은 빈이 둘이면 예외 없이 뒤의 빈으로 덮어씁니다. 그러면 잡이 다른 잡의 리더나 스텝을 쓸 수 있어서, 테스트에서 미리 막습니다. `batch-launcher-cli`는 Spring Boot가 시작할 때 이 중복을 오류로 처리합니다.
+`CommandLineJobOperator`가 만드는 컨텍스트는 이름이 같은 빈이 둘이면 예외 없이 뒤의 빈으로 덮어씁니다. 그러면 잡이 다른 잡의 리더나 스텝을 쓸 수 있어서, 테스트에서 미리 막습니다. `batch-launcher-cli`는 Spring Boot가 시작할 때 이 중복을 오류로 처리합니다. `CliLauncherApplicationTest`가 런처를 시작해 보므로, 그룹 사이에서 겹친 이름은 빌드에서 드러납니다.
 
 **검사 자체가 바뀌는 경우**: 규칙을 정하는 파일(`buildSrc/`, `scripts/`, `.github/workflows/`, `.claude/`, `AGENTS.md`, `settings.gradle`, `.gitattributes`)을 바꾸는 PR에는 CI의 `guarded-paths` job이 경고를 남기고, 바뀐 파일 목록을 요약에 적습니다. 막히면 검사를 고쳐서 통과시키는 일을 사람이 알아차리게 하려는 장치입니다. 병합을 막지는 않으니, 경고가 보이면 그 파일들은 직접 읽고 판단하세요.
 
