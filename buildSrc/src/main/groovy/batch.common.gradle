@@ -37,4 +37,5 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test') {
     useJUnitPlatform()
+    forkEvery = 1
 }

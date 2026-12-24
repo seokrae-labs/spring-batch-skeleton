@@ -151,7 +151,7 @@ buildSrc/
 
 | 플러그인 | 하는 일 |
 |---|---|
-| `batch.common` | `java-library`, Spring Boot BOM으로 버전 관리, JDK 25 toolchain, UTF-8, `-parameters`, 제거 예정 API 경고를 오류로 처리(`-Xlint:removal -Werror`), `spring-batch-core`와 테스트 의존성 |
+| `batch.common` | `java-library`, Spring Boot BOM으로 버전 관리, JDK 25 toolchain, UTF-8, `-parameters`, 제거 예정 API 경고를 오류로 처리(`-Xlint:removal -Werror`), 테스트 클래스마다 새 JVM 사용(`forkEvery = 1`), `spring-batch-core`와 테스트 의존성 |
 | `batch.core` | 공통 설정, 로그와 커넥션 풀, 잡 그룹 테스트용 test fixtures |
 | `batch.db` | 공통 설정, 커넥션 풀과 JDBC 드라이버 |
 | `batch.job` | 공통 설정, `batch-core` 의존과 test fixtures, 실행용 jar 모으기(`copyRuntime`) |
@@ -391,7 +391,7 @@ AI 코딩 에이전트와 함께 개발하는 것을 전제로, 문서로만 두
 | 모든 스텝이 업무 DB 트랜잭션 관리자로 실행됨 | `StepTransactionRules` (잡 그룹 테스트) | 테스트 |
 | Gradle 경고가 없음 (다음 메이저 버전에서 깨질 설정) | CI `--warning-mode=fail` | CI |
 
-`scripts/test-build-rules.sh`가 위 규칙을 하나씩 일부러 어긴 사본을 만들어, 빌드가 실제로 실패하는지 CI에서 확인합니다.
+`scripts/test-build-rules.sh`가 위 규칙을 하나씩 일부러 어긴 사본을 만들어, 빌드가 실제로 실패하는지 CI에서 확인합니다. 속성이 다른 잡 테스트 클래스 둘을 함께 실행해도 통과하는지도 같은 스크립트가 확인합니다. H2 메모리 DB는 JVM이 끝날 때까지 남으므로, 테스트 클래스마다 새 JVM을 써서 DB를 나눕니다.
 
 잡 그룹을 새로 만들면 그 그룹의 잡 테스트에 스텝 트랜잭션 검사를 한 줄 넣습니다. 업무 DB에 쓰지 않는 스텝은 이름을 넘겨 제외합니다.
 

@@ -29,6 +29,17 @@ expect_failure() {
   echo "ok   $label"
 }
 
+expect_success() {
+  local label=$1
+  shift
+  if ! (cd "$work/repo" && "$@") > "$work/output.log" 2>&1; then
+    echo "FAIL $label: the build failed but should have passed" >&2
+    tail -30 "$work/output.log" >&2
+    exit 1
+  fi
+  echo "ok   $label"
+}
+
 add_module() {
   local name=$1 plugin=$2 dependencies=$3
   printf "include '%s'\n" "$name" >> "$work/repo/settings.gradle"
@@ -83,3 +94,10 @@ class RemovedApiUse {
 JAVA
 expect_failure "API marked for removal" \
   "warnings found and -Werror specified" ./gradlew :batch-job-sample:compileJava
+
+fresh_copy
+tests="$work/repo/batch-job-sample/src/test/java/com/example/batch/job/sample"
+sed -e 's/class SampleJobTest/class SecondJobTest/' -e 's#build/test-input#build/second-test-input#' \
+  "$tests/SampleJobTest.java" > "$tests/SecondJobTest.java"
+expect_success "job test classes with different properties" \
+  ./gradlew :batch-job-sample:test --tests '*JobTest'
